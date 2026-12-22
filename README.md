@@ -90,6 +90,11 @@ See `backend/.env.example`. Key options:
 - Job circular monitoring (manual entry + configurable source fetcher, respects robots/ToS) & application tracker
 - Notifications, streaks, performance analytics, Bangla/English UI toggle, dark/light mode
 
+## Deployment (Render + Vercel)
+- **Render (backend):** New Web Service → Python; Root Directory `backend`; Build `pip install -r requirements.txt`; Start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`; Health Check `/api/health`. Set env vars `AI_PROVIDER=openai`, `AI_API_KEY`, `AI_MODEL=gpt-4o-mini`, `FRONTEND_ORIGIN=https://porasuna-ten.vercel.app`, `DEBUG=false`. `render.yaml` provides the same Blueprint.
+- **Vercel (frontend):** New Project → Framework `Vite`; Root Directory `frontend`; Build Command `npm run build`; Output `dist`. `frontend/vercel.json` proxies `/api/*` to `https://porasuna.onrender.com`, so `VITE_API_BASE=/api` needs no change.
+- **Database:** SQLite works out of the box but is ephemeral on Render's free plan. For persistent data, create a Render PostgreSQL database and set `DATABASE_URL` to its Internal Database URL (`psycopg2-binary` is included).
+
 ## Notes
 - Official negative marking is configurable per exam (default off; enable per exam/rule). BB preliminary rule should be confirmed from the relevant recruitment notice.
 - Job monitoring only fetches permitted public pages/APIs and never bypasses CAPTCHA/auth. Manual submission is always available.

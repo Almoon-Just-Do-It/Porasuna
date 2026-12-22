@@ -24,7 +24,12 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         raw = self.CORS_ORIGINS or self.FRONTEND_ORIGIN or ""
         origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
-        defaults = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://127.0.0.1:3000"]
+        defaults = [
+            "http://localhost:5173", "http://127.0.0.1:5173",
+            "http://localhost:3000", "http://127.0.0.1:3000",
+            "https://porasuna-ten.vercel.app",
+            "https://porasuna.onrender.com",
+        ]
         for d in defaults:
             if d not in origins:
                 origins.append(d)

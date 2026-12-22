@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: porasuna
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DEBUG
+        value: false
+      - key: TZ
+        value: Asia/Dhaka
+      - key: AI_PROVIDER
+        value: auto
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: FRONTEND_ORIGIN
+        value: https://porasuna-ten.vercel.app
+      - key: CORS_ORIGINS
+        value: https://porasuna-ten.vercel.app,https://porasuna.onrender.com
+      - key: SECRET_KEY
+        generateValue: true
+      - key: AI_API_KEY
+        sync: false
