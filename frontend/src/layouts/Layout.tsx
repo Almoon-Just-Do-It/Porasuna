@@ -63,7 +63,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-brand-100/50 via-slate-50 to-fuchsia-100/30 dark:from-brand-950/30 dark:via-slate-950 dark:to-violet-950/20">
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-r border-slate-200 dark:border-slate-800 transform transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-40 w-72 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-r border-slate-200 dark:border-slate-800 transform transition-transform duration-200 lg:translate-x-0 print:hidden ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="h-full flex flex-col">
           <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-brand-600/10 via-violet-500/10 to-pink-500/10 dark:from-brand-950/40 dark:via-violet-950/30 dark:to-pink-950/20">
             <div className="flex items-center gap-3">
@@ -104,11 +104,11 @@ export default function Layout() {
         </div>
       </aside>
 
-      {open && <div className="fixed inset-0 bg-slate-900/30 z-30 lg:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 bg-slate-900/30 z-30 lg:hidden print:hidden" onClick={() => setOpen(false)} />}
 
       {/* Main */}
-      <div className="flex-1 lg:ml-72 min-w-0">
-        <header className="sticky top-0 z-20 bg-white/80 dark:bg-slate-950/80 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+      <div className="flex-1 lg:ml-72 min-w-0 print-full">
+        <header className="sticky top-0 z-20 bg-white/80 dark:bg-slate-950/80 backdrop-blur border-b border-slate-200 dark:border-slate-800 print:hidden">
           <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <button className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => setOpen(true)}><Menu size={20} /></button>
@@ -156,7 +156,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 lg:p-8">
+        <main className="p-4 sm:p-6 lg:p-8 print:p-0">
           <Outlet />
         </main>
       </div>

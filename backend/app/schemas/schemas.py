@@ -150,6 +150,13 @@ class SessionOut(BaseModel):
         from_attributes = True
 
 
+class DayTopicOut(BaseModel):
+    id: Optional[int] = None
+    name: str
+    subject: str = ""
+    syllabus: str = ""
+
+
 class PlanDayOut(BaseModel):
     id: int
     day_number: int
@@ -158,6 +165,7 @@ class PlanDayOut(BaseModel):
     focus: str
     status: str
     notes: str
+    topics: List[DayTopicOut] = []
     sessions: List[SessionOut] = []
     completion_percent: float = 0
 

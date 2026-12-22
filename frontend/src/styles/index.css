@@ -33,3 +33,46 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
 .dark ::-webkit-scrollbar-thumb { background: #334155; }
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body, .dark {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .no-print { display: none !important; }
+  .print-full { margin-left: 0 !important; padding: 0 !important; }
+  .print-map, .dark .print-map {
+    background: #ffffff !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+  .print-map-grid, .dark .print-map-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    padding: 0 !important;
+  }
+  .map-day, .dark .map-day {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #94a3b8 !important;
+    border-radius: 6px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    font-size: 11px;
+    padding: 8px 10px !important;
+  }
+  .map-day *:not(.print-badge), .dark .map-day *:not(.print-badge),
+  .print-map *:not(.print-badge), .dark .print-map *:not(.print-badge) {
+    color: #000000 !important;
+    border-color: #cbd5e1 !important;
+  }
+}

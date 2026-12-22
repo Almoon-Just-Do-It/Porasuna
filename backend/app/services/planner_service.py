@@ -1,3 +1,4 @@
+import json
 from datetime import date, timedelta, datetime
 from sqlalchemy.orm import Session
 from app.models.models import StudyPlanDay, StudySession, Topic, Subject, Syllabus, UserSetting, TopicProgress, Exam
@@ -51,28 +52,32 @@ def generate_plan(db: Session, user_id: int, start: date, days: int = 30, target
         day_num = i + 1
         plan_date = start + timedelta(days=i)
         if i < study_days:
+            day_topics = chunks[i]
             focus = "Syllabus Study"
-            if chunks[i]:
-                # infer focus from first topic
-                first = chunks[i][0]
+            if day_topics:
+                first = day_topics[0]
                 focus = first.subject.syllabus.name if first.subject and first.subject.syllabus else "Study"
+            topic_records = [{
+                "id": t.id,
+                "name": t.name,
+                "subject": t.subject.name if t.subject else "",
+                "syllabus": t.subject.syllabus.name if t.subject and t.subject.syllabus else "",
+            } for t in day_topics]
             pd = StudyPlanDay(user_id=user_id, day_number=day_num, plan_date=plan_date,
-                              title=f"Day {day_num}: Core Study", focus=focus, status="pending")
+                              title=f"Day {day_num}: Core Study", focus=focus, status="pending",
+                              notes=json.dumps(topic_records))
             db.add(pd)
             db.commit()
             db.refresh(pd)
             # create sessions from main blocks mapped to topics
             order = 0
-            day_topics = chunks[i]
             # split topics across 3 blocks
             for bi, block in enumerate(main_blocks):
                 block_topics = [t for idx, t in enumerate(day_topics) if idx % len(main_blocks) == bi]
                 title = block["label"]
                 if block_topics:
-                    names = ", ".join([t.name[:40] for t in block_topics[:2]])
-                    if len(block_topics) > 2:
-                        names += f" +{len(block_topics)-2} more"
-                    title = f"{block['label']}: {names}"
+                    names = "; ".join(t.name for t in block_topics)
+                    title = f"{block['label']}: {names}"[:255]
                 sess = StudySession(plan_day_id=pd.id, user_id=user_id,
                                     topic_id=block_topics[0].id if block_topics else None,
                                     title=title, session_type="study" if "Study" in block["label"] else "revision",
@@ -98,7 +103,7 @@ def generate_plan(db: Session, user_id: int, start: date, days: int = 30, target
             model_num = i - study_days + 1
             pd = StudyPlanDay(user_id=user_id, day_number=day_num, plan_date=plan_date,
                               title=f"Day {day_num}: Full Model Test {model_num}", focus="Model Test & Revision",
-                              status="pending")
+                              status="pending", notes="[]")
             db.add(pd)
             db.commit()
             db.refresh(pd)
