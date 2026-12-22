@@ -68,9 +68,8 @@ npm run dev
 ```
 Frontend runs at http://localhost:5173.
 
-### 3. Default Login
-- Email: `admin@local.app`
-- Password: `admin123` (change in Settings)
+### 3. First Login
+- Use the account provisioned for your deployment. Do not hardcode or display credentials in the frontend; change your password in Settings after signing in.
 
 ## Configuration (.env)
 See `backend/.env.example`. Key options:

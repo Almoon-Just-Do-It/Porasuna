@@ -8,8 +8,8 @@ export default function LoginPage() {
   const nav = useNavigate();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('admin@local.app');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -65,20 +65,20 @@ export default function LoginPage() {
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
             <p className="text-slate-500 mt-1 mb-6 text-sm">{mode === 'login' ? 'Sign in to continue your preparation.' : 'Start your 30-day preparation journey.'}</p>
             {err && <div className="mb-4 p-3 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-100">{err}</div>}
-            <form onSubmit={submit} className="space-y-4">
+            <form onSubmit={submit} autoComplete="off" className="space-y-4">
               {mode === 'register' && (
                 <div>
                   <label className="label">Full name</label>
-                  <input className="input" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" />
+                  <input className="input" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" autoComplete="off" />
                 </div>
               )}
               <div>
                 <label className="label">Email</label>
-                <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+                <input className="input" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" required />
               </div>
               <div>
                 <label className="label">Password</label>
-                <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+                <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" required />
               </div>
               <button disabled={loading} className="btn-primary w-full justify-center py-3">{loading ? 'Please wait...' : (mode === 'login' ? 'Sign in' : 'Create account')}</button>
             </form>
@@ -89,9 +89,6 @@ export default function LoginPage() {
                 <>Already have an account? <button onClick={() => setMode('login')} className="text-brand-600 font-medium hover:underline">Sign in</button></>
               )}
             </div>
-            {mode === 'login' && <div className="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-500">
-              Default login: <span className="font-mono">admin@local.app</span> / <span className="font-mono">admin123</span>
-            </div>}
           </div>
         </div>
       </div>
