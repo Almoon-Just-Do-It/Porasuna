@@ -1,0 +1,69 @@
+from datetime import date, datetime
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from app.db.session import get_db
+from app.models.models import User, StudyPlanDay, StudySession, UserSetting
+from app.schemas.schemas import PlanDayOut, PlanGenerateRequest, SessionUpdate
+from app.core.security import get_current_user
+from app.services.planner_service import generate_plan, rebalance_missed, compute_day_completion
+
+router = APIRouter()
+
+
+@router.post("/generate", response_model=list[PlanDayOut])
+def generate(payload: PlanGenerateRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    start = payload.start_date or date.today()
+    days = generate_plan(db, user.id, start, payload.days, payload.target_exam)
+    return [_day_out(d) for d in days]
+
+
+@router.get("", response_model=list[PlanDayOut])
+def list_plan(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    # auto mark missed
+    rebalance_missed(db, user.id)
+    days = db.query(StudyPlanDay).filter(StudyPlanDay.user_id == user.id).order_by(StudyPlanDay.day_number).all()
+    return [_day_out(d) for d in days]
+
+
+@router.get("/today", response_model=PlanDayOut | None)
+def today_plan(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    rebalance_missed(db, user.id)
+    d = db.query(StudyPlanDay).filter(StudyPlanDay.user_id == user.id, StudyPlanDay.plan_date == date.today()).first()
+    if not d:
+        # fallback to first pending
+        d = db.query(StudyPlanDay).filter(StudyPlanDay.user_id == user.id, StudyPlanDay.status == "pending").order_by(StudyPlanDay.day_number).first()
+    return _day_out(d) if d else None
+
+
+@router.put("/sessions/{session_id}")
+def update_session(session_id: int, payload: SessionUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    s = db.query(StudySession).filter(StudySession.id == session_id, StudySession.user_id == user.id).first()
+    if not s:
+        raise HTTPException(status_code=404, detail="Session not found")
+    data = payload.model_dump(exclude_unset=True)
+    for k, v in data.items():
+        setattr(s, k, v)
+    db.commit()
+    # update day status
+    day = s.plan_day
+    pct = compute_day_completion(day)
+    if pct >= 100:
+        day.status = "completed"
+    elif any(x.status in ("completed", "in_progress") for x in day.sessions):
+        day.status = "in_progress"
+    db.commit()
+    return {"ok": True, "session_status": s.status, "day_completion_percent": pct}
+
+
+def _day_out(d: StudyPlanDay) -> dict:
+    return {
+        "id": d.id, "day_number": d.day_number, "plan_date": d.plan_date, "title": d.title,
+        "focus": d.focus, "status": d.status, "notes": d.notes,
+        "sessions": [{
+            "id": s.id, "plan_day_id": s.plan_day_id, "topic_id": s.topic_id, "title": s.title,
+            "session_type": s.session_type, "start_time": s.start_time, "end_time": s.end_time,
+            "planned_minutes": s.planned_minutes, "actual_minutes": s.actual_minutes,
+            "status": s.status, "notes": s.notes, "order": s.order,
+        } for s in sorted(d.sessions, key=lambda x: x.order)],
+        "completion_percent": compute_day_completion(d),
+    }
