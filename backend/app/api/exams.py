@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.db.session import get_db
@@ -8,6 +9,13 @@ from app.core.security import get_current_user
 from app.services.exam_service import generate_daily_exam, start_exam, submit_exam
 
 router = APIRouter()
+
+
+def _today() -> date:
+    try:
+        return datetime.now(ZoneInfo("Asia/Dhaka")).date()
+    except Exception:
+        return date.today()
 
 
 @router.get("", response_model=list[ExamListOut])
@@ -27,7 +35,7 @@ def list_exams(db: Session = Depends(get_db), user: User = Depends(get_current_u
 
 @router.post("/daily/generate")
 def generate_daily(for_date: date = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    d = for_date or date.today()
+    d = for_date or _today()
     plan_day = db.query(StudyPlanDay).filter(StudyPlanDay.user_id == user.id, StudyPlanDay.plan_date == d).first()
     exam, created = generate_daily_exam(db, user.id, d, plan_day)
     meta = exam.meta or {}
@@ -36,7 +44,7 @@ def generate_daily(for_date: date = None, db: Session = Depends(get_db), user: U
 
 @router.get("/daily/today")
 def get_today_exam(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    exam = db.query(Exam).filter(Exam.user_id == user.id, Exam.exam_type == "daily", Exam.exam_date == date.today()).first()
+    exam = db.query(Exam).filter(Exam.user_id == user.id, Exam.exam_type == "daily", Exam.exam_date == _today()).first()
     if not exam:
         return {"exists": False}
     return {"exists": True, "exam_id": exam.id, "status": exam.status, "title": exam.title, "duration_minutes": exam.duration_minutes, "total_marks": exam.total_marks}

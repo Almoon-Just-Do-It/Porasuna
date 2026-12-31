@@ -281,13 +281,13 @@ def _openai_chat_sync(system: str, prompt: str) -> str:
     url = base.rstrip("/") + "/chat/completions"
     headers = {"Authorization": f"Bearer {settings.AI_API_KEY}", "Content-Type": "application/json"}
     payload = {"model": settings.AI_MODEL, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], "temperature": 0.4}
-    with httpx.Client(timeout=60) as client:
-        for attempt in range(3):
+    with httpx.Client(timeout=20) as client:
+        for attempt in range(2):
             r = client.post(url, headers=headers, json=payload)
-            if r.status_code == 429 and attempt < 2:
+            if r.status_code == 429 and attempt < 1:
                 ra = r.headers.get("retry-after")
-                delay = float(ra) if ra and ra.isdigit() else (1.5 * (attempt + 1))
-                time.sleep(min(delay, 5))
+                delay = float(ra) if ra and ra.isdigit() else 1.5
+                time.sleep(min(delay, 3))
                 continue
             r.raise_for_status()
             data = r.json()
@@ -299,13 +299,13 @@ def _anthropic_chat_sync(system: str, prompt: str) -> str:
     url = "https://api.anthropic.com/v1/messages"
     headers = {"x-api-key": settings.AI_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
     payload = {"model": settings.AI_MODEL or "claude-3-5-sonnet-latest", "max_tokens": 1500, "system": system, "messages": [{"role": "user", "content": prompt}]}
-    with httpx.Client(timeout=60) as client:
-        for attempt in range(3):
+    with httpx.Client(timeout=20) as client:
+        for attempt in range(2):
             r = client.post(url, headers=headers, json=payload)
-            if r.status_code == 429 and attempt < 2:
+            if r.status_code == 429 and attempt < 1:
                 ra = r.headers.get("retry-after")
-                delay = float(ra) if ra and ra.isdigit() else (1.5 * (attempt + 1))
-                time.sleep(min(delay, 5))
+                delay = float(ra) if ra and ra.isdigit() else 1.5
+                time.sleep(min(delay, 3))
                 continue
             r.raise_for_status()
             data = r.json()
