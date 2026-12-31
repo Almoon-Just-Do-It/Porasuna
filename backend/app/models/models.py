@@ -12,12 +12,14 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     name = Column(String(255), default="User")
     hashed_password = Column(String(255), nullable=False)
+    role = Column(String(20), default="student", index=True)  # admin | student
     language = Column(String(10), default="en")  # en | bn
     theme = Column(String(10), default="light")  # light | dark
     timezone = Column(String(64), default="Asia/Dhaka")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     settings = relationship("UserSetting", back_populates="user", uselist=False, cascade="all,delete")
+    target_exams = relationship("UserTargetExam", back_populates="user", cascade="all,delete")
 
 
 class UserSetting(Base):
@@ -33,6 +35,7 @@ class UserSetting(Base):
     negative_marking_default = Column(Float, default=0.0)
 
     user = relationship("User", back_populates="settings")
+    target_exam_ids = Column(JSON, default=list)
 
 
 class Syllabus(Base):
@@ -44,6 +47,39 @@ class Syllabus(Base):
     source = Column(String(255), default="")
 
     subjects = relationship("Subject", back_populates="syllabus", cascade="all,delete")
+    target_exams = relationship("TargetExam", back_populates="syllabus", cascade="all,delete")
+
+
+class TargetExam(Base):
+    __tablename__ = "target_exams"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(255), nullable=False)
+    slug = Column(String(120), unique=True, nullable=False)
+    category = Column(String(64), default="government")  # government | bank | private_bank | corporate | other
+    grade = Column(String(40), default="")
+    organization = Column(String(255), default="")
+    description = Column(Text, default="")
+    exam_date = Column(Date, nullable=True)
+    source = Column(String(255), default="")
+    is_active = Column(Boolean, default=True)
+    syllabus_id = Column(Integer, ForeignKey("syllabuses.id"), nullable=True)
+    order = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    syllabus = relationship("Syllabus", back_populates="target_exams")
+    user_selections = relationship("UserTargetExam", back_populates="target_exam", cascade="all,delete")
+
+
+class UserTargetExam(Base):
+    __tablename__ = "user_target_exams"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    target_exam_id = Column(Integer, ForeignKey("target_exams.id"), index=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    __table_args__ = (UniqueConstraint("user_id", "target_exam_id", name="uq_user_target_exam"),)
+
+    user = relationship("User", back_populates="target_exams")
+    target_exam = relationship("TargetExam", back_populates="user_selections")
 
 
 class Subject(Base):

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { get, post, put } from '../lib/api';
 import type { Syllabus } from '../types';
-import { ChevronDown, ChevronRight, Plus, BookOpen } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, BookOpen, ShieldCheck } from 'lucide-react';
 import { statusBadge } from '../lib/utils';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export default function SyllabusPage() {
   const [syllabuses, setSyllabuses] = useState<Syllabus[]>([]);
@@ -11,6 +13,7 @@ export default function SyllabusPage() {
   const [openSub, setOpenSub] = useState<number | null>(null);
   const [addingTo, setAddingTo] = useState<number | null>(null);
   const [newTopic, setNewTopic] = useState('');
+  const { user } = useAuth();
 
   const load = async () => { setLoading(true); try { const d = await get<Syllabus[]>('/syllabus'); setSyllabuses(d); if (d[0] && openSyl===null) setOpenSyl(d[0].id); } finally { setLoading(false); } };
   useEffect(()=>{ load(); }, []);
@@ -31,8 +34,13 @@ export default function SyllabusPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">Syllabus Manager</h1>
-        <p className="page-sub">Track Bangladesh Bank, BCS, and Cloud IT Solution topics. Mark progress manually (completion requires explicit confirmation).</p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h1 className="page-title">Syllabus Manager</h1>
+            <p className="page-sub">Track topics across all target examinations. Mark progress manually (completion requires explicit confirmation).</p>
+          </div>
+          {user?.role === 'admin' && <Link to="/admin/exams" className="btn-secondary"><ShieldCheck size={16} /> Manage Exams &amp; Syllabuses</Link>}
+        </div>
       </div>
 
       <div className="space-y-4">

@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.init_db import init_db
 from app.tasks.scheduler import start_scheduler, stop_scheduler
-from app.api import auth, settings as settings_api, syllabus, planner, exams, analytics, materials, jobs, notifications, assistant, model_tests, calendar
+from app.api import auth, settings as settings_api, syllabus, planner, exams, analytics, materials, jobs, notifications, assistant, model_tests, calendar, admin, target_exams
 
 app = FastAPI(title=settings.APP_NAME)
 
@@ -29,6 +29,8 @@ app.include_router(notifications.router, prefix="/api/notifications", tags=["not
 app.include_router(assistant.router, prefix="/api/assistant", tags=["assistant"])
 app.include_router(model_tests.router, prefix="/api/model-tests", tags=["model-tests"])
 app.include_router(calendar.router, prefix="/api/calendar", tags=["calendar"])
+app.include_router(admin.router, tags=["admin"])
+app.include_router(target_exams.router, tags=["target-exams"])
 
 
 @app.on_event("startup")

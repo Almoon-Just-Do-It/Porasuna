@@ -6,7 +6,7 @@ import { get, post } from '../lib/api';
 import type { NotificationItem } from '../types';
 import {
   LayoutDashboard, CalendarDays, BookOpen, GraduationCap, ClipboardCheck, Trophy,
-  BarChart3, Bot, Briefcase, FileText, Calendar, FolderOpen, Settings, Bell, LogOut, Menu, X, Search, Moon, Sun, Timer
+  BarChart3, Bot, Briefcase, FileText, Calendar, FolderOpen, Settings, Bell, LogOut, Menu, X, Search, Moon, Sun, Timer, ShieldCheck
 } from 'lucide-react';
 
 const nav = [
@@ -76,6 +76,13 @@ export default function Layout() {
             <button className="lg:hidden p-2" onClick={() => setOpen(false)}><X size={18} /></button>
           </div>
           <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+            {user?.role === 'admin' && (
+              <NavLink to="/admin/exams" onClick={() => setOpen(false)}
+                className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${isActive ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+                <ShieldCheck size={18} />
+                <span>Admin Exams</span>
+              </NavLink>
+            )}
             {nav.map(item => {
               const Icon = item.icon;
               return (

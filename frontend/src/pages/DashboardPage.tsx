@@ -5,6 +5,7 @@ import { greeting, statusBadge } from '../lib/utils';
 import { Link } from 'react-router-dom';
 import { Clock, Target, BookOpen, Trophy, TrendingUp, Briefcase, ArrowRight, Flame, CalendarClock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from 'recharts';
+import RoadmapPanel from '../components/RoadmapPanel';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -51,6 +52,8 @@ export default function DashboardPage() {
           <Link to="/exams" className="btn-primary"><Clock size={16}/> Daily Exam</Link>
         </div>
       </div>
+
+      <RoadmapPanel compact />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {cards.map((c, i) => { const I=c.icon; return (

@@ -3,6 +3,7 @@ import { get, post, put } from '../lib/api';
 import type { PlanDay, PlanTopic } from '../types';
 import { statusBadge, fmtDate } from '../lib/utils';
 import { CalendarDays, RefreshCw, CheckCircle2, Clock, Play, Printer, ChevronDown, ChevronRight, BookOpen, Map } from 'lucide-react';
+import RoadmapPanel from '../components/RoadmapPanel';
 
 function topicsOf(day: PlanDay): PlanTopic[] {
   if (day.topics?.length) return day.topics;
@@ -26,7 +27,9 @@ export default function PlannerPage() {
   const [days, setDays] = useState<PlanDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [target, setTarget] = useState('both');
+  const [targetIds, setTargetIds] = useState<number[]>([]);
+  const [allExams, setAllExams] = useState<any[]>([]);
+  const [daysCount, setDaysCount] = useState(30);
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0,10));
   const [expanded, setExpanded] = useState<number | null>(null);
 
@@ -40,12 +43,19 @@ export default function PlannerPage() {
     } catch(e) { console.error(e); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    Promise.all([get<any>('/settings'), get<any[]>('/target-exams')]).then(([st, ex]) => {
+      setTargetIds(st.target_exam_ids || []); setAllExams(ex);
+    }).catch(() => {});
+  }, []);
 
   const generate = async () => {
     setGenerating(true);
-    try { await post('/planner/generate', { start_date: startDate, days: 30, target_exam: target }); await load(); }
-    catch(e:any){ alert(e.message); } finally { setGenerating(false); }
+    try {
+      await post('/planner/generate', { start_date: startDate, days: daysCount, target_exam: 'both', target_exam_ids: targetIds });
+      await load();
+    } catch(e:any){ alert(e.message); } finally { setGenerating(false); }
   };
 
   const updateSession = async (id: number, status: string) => {
@@ -71,17 +81,26 @@ export default function PlannerPage() {
             <input type="date" className="input" value={startDate} onChange={e=>setStartDate(e.target.value)} />
           </div>
           <div>
-            <label className="label">Target exam</label>
-            <select className="input" value={target} onChange={e=>setTarget(e.target.value)}>
-              <option value="both">Both (BB + BCS + Cloud IT)</option>
-              <option value="bangladesh_bank">Bangladesh Bank ICT</option>
-              <option value="bcs">BCS (50th)</option>
-            </select>
+            <label className="label">Plan length (days)</label>
+            <input type="number" min={7} max={90} className="input" value={daysCount} onChange={e=>setDaysCount(Number(e.target.value))} />
           </div>
           <button onClick={generate} disabled={generating} className="btn-primary"><RefreshCw size={16} className={generating?'animate-spin':''}/> {generating?'Generating...':'Generate / Regenerate Plan'}</button>
         </div>
-        <p className="text-xs text-slate-500 mt-3">Generates a 30-day roadmap (Days 1-20 study modules, Days 21-30 full model test focus) based on your syllabus and default routine.</p>
+        <div className="mt-3">
+          <label className="label">Target examinations for this plan</label>
+          <div className="flex flex-wrap gap-2">
+            {allExams.map(e => (
+              <button key={e.id} type="button" onClick={() => setTargetIds(prev => prev.includes(e.id) ? prev.filter(x=>x!==e.id) : [...prev, e.id])}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition ${targetIds.includes(e.id) ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'}`}>
+                {targetIds.includes(e.id) ? '✓ ' : '+ '}{e.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-slate-500 mt-3">Generates a smart multi-exam roadmap with shared subjects, priority topics, weekly reviews, and monthly phases based on your routine.</p>
       </div>
+
+      <RoadmapPanel />
 
       {loading ? <div className="text-slate-500">Loading plan...</div> : days.length === 0 ? (
         <div className="card-pad text-center py-12 no-print">

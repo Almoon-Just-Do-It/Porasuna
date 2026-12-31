@@ -7,6 +7,7 @@ from app.models.models import User, Exam, ExamResult, StudyPlanDay, StudySession
 from app.core.security import get_current_user
 from app.services.ai_service import generate_recommendations_from_results
 from app.services.planner_service import compute_day_completion
+from app.services.roadmap_service import build_roadmap, selected_exam_ids
 
 router = APIRouter()
 
@@ -66,6 +67,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         recent_results.append({"exam_id": r.exam_id, "title": ex.title if ex else "Exam", "obtained": r.obtained_marks, "total": r.total_marks, "accuracy": r.accuracy, "date": r.created_at.isoformat()})
 
     recs = generate_recommendations_from_results(results)
+    roadmap = build_roadmap(db, user, selected_exam_ids(db, user))
 
     # today's sessions
     today_sessions = []
@@ -90,6 +92,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
             "total_topics": total_topics,
             "bangladesh_bank_percent": syllabus_pct("bangladesh-bank-ict"),
             "bcs_percent": syllabus_pct("bcs-50th-preliminary"),
+            "selected_exams": roadmap["syllabus_progress"],
         },
         "exam": {
             "today_exam_id": today_exam.id if today_exam else None,
@@ -107,6 +110,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(get_current_us
         "recommendations": recs,
         "upcoming_deadlines": upcoming_deadlines,
         "recent_results": recent_results,
+        "roadmap": roadmap,
     }
 
 

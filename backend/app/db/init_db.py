@@ -1,55 +1,136 @@
-﻿from app.db.session import SessionLocal, engine, Base
-from app.models.models import User, UserSetting, Syllabus, Subject, Topic, QuestionBank
+﻿import re
+from sqlalchemy import inspect, text
+from app.db.session import SessionLocal, engine, Base
+from app.models.models import User, UserSetting, Syllabus, Subject, Topic, QuestionBank, TargetExam, UserTargetExam
 from app.core.security import hash_password
 from app.data.seed_data import SYLLABUS_SEED, QUESTION_SEED
+from app.data.exams_seed import TARGET_EXAM_SEED
+
+
+DEFAULT_TARGET_SLUGS = [
+    "bangladesh-bank-ad-ict",
+    "bcs-52nd-preliminary",
+    "bank-senior-officer",
+]
+
+
+def slugify(text: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+    return s[:110] or "exam"
+
+
+def _seed_syllabus(db, s: dict) -> Syllabus:
+    existing = db.query(Syllabus).filter(Syllabus.slug == s["slug"]).first()
+    if existing:
+        return existing
+    syl = Syllabus(name=s["name"], slug=s["slug"], description=s.get("description", ""), source=s.get("source", ""))
+    db.add(syl)
+    db.commit()
+    db.refresh(syl)
+    for si, subj in enumerate(s.get("subjects", [])):
+        subject = Subject(syllabus_id=syl.id, name=subj["name"], marks=subj.get("marks", 0),
+                          category=subj.get("category", ""), order=subj.get("order", si))
+        db.add(subject)
+        db.commit()
+        db.refresh(subject)
+        for ti, t in enumerate(subj.get("topics", [])):
+            if isinstance(t, str):
+                t = {"name": t}
+            db.add(Topic(
+                subject_id=subject.id,
+                name=t["name"],
+                description=t.get("description", ""),
+                reference=t.get("reference", ""),
+                estimated_minutes=t.get("estimated_minutes", 60),
+                priority=t.get("priority", 2),
+                order=ti,
+            ))
+        db.commit()
+    return syl
+
+
+def _migrate_columns():
+    insp = inspect(engine)
+    is_pg = engine.dialect.name == "postgresql"
+    changes = [
+        ("users", "role", "VARCHAR(20)", "UPDATE users SET role = 'student' WHERE role IS NULL"),
+        ("user_settings", "target_exam_ids", "JSONB" if is_pg else "JSON",
+         "UPDATE user_settings SET target_exam_ids = '[]'::jsonb" if is_pg else "UPDATE user_settings SET target_exam_ids = '[]'"),
+    ]
+    with engine.begin() as conn:
+        for table, col, coltype, backfill in changes:
+            columns = {c["name"] for c in insp.get_columns(table)} if insp.has_table(table) else set()
+            if columns and col not in columns:
+                conn.execute(text(f'ALTER TABLE {table} ADD COLUMN {col} {coltype}'))
+                conn.execute(text(backfill))
 
 
 def init_db():
+    _migrate_columns()
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        # default user
-        if not db.query(User).filter(User.email == "admin@local.app").first():
-            user = User(
+        # default admin user
+        admin = db.query(User).filter(User.email == "admin@local.app").first()
+        if not admin:
+            admin = User(
                 email="admin@local.app",
                 name="Admin",
+                role="admin",
                 hashed_password=hash_password("admin123"),
                 language="en",
                 theme="light",
                 timezone="Asia/Dhaka",
             )
-            db.add(user)
+            db.add(admin)
             db.commit()
-            db.refresh(user)
-            db.add(UserSetting(user_id=user.id, daily_schedule=default_schedule()))
+            db.refresh(admin)
+            db.add(UserSetting(user_id=admin.id, daily_schedule=default_schedule()))
+            db.commit()
+        elif (admin.role or "student") != "admin":
+            admin.role = "admin"
             db.commit()
 
-        # seed syllabuses
+        # seed base syllabuses
         for s in SYLLABUS_SEED:
-            existing = db.query(Syllabus).filter(Syllabus.slug == s["slug"]).first()
-            if existing:
-                continue
-            syl = Syllabus(name=s["name"], slug=s["slug"], description=s.get("description", ""), source=s.get("source", ""))
-            db.add(syl)
-            db.commit()
-            db.refresh(syl)
-            for si, subj in enumerate(s.get("subjects", [])):
-                subject = Subject(syllabus_id=syl.id, name=subj["name"], marks=subj.get("marks", 0), category=subj.get("category", ""), order=si)
-                db.add(subject)
+            _seed_syllabus(db, s)
+
+        # seed target examinations and their syllabuses
+        for idx, item in enumerate(TARGET_EXAM_SEED):
+            syl = None
+            if item.get("syllabus"):
+                syl = _seed_syllabus(db, item["syllabus"])
+            elif item.get("syllabus_slug"):
+                syl = db.query(Syllabus).filter(Syllabus.slug == item["syllabus_slug"]).first()
+            exam = db.query(TargetExam).filter(TargetExam.slug == item["slug"]).first()
+            if not exam:
+                exam = TargetExam(
+                    name=item["name"], slug=item["slug"], category=item.get("category", "government"),
+                    grade=item.get("grade", ""), organization=item.get("organization", ""),
+                    description=item.get("description", ""), source=item.get("source", ""),
+                    exam_date=item.get("exam_date"), syllabus_id=syl.id if syl else None,
+                    order=idx, is_active=True,
+                )
+                db.add(exam)
                 db.commit()
-                db.refresh(subject)
-                for ti, t in enumerate(subj.get("topics", [])):
-                    if isinstance(t, str):
-                        t = {"name": t}
-                    db.add(Topic(
-                        subject_id=subject.id,
-                        name=t["name"],
-                        description=t.get("description", ""),
-                        reference=t.get("reference", ""),
-                        estimated_minutes=t.get("estimated_minutes", 60),
-                        priority=t.get("priority", 2),
-                        order=ti,
-                    ))
+                db.refresh(exam)
+            elif not exam.syllabus_id and syl:
+                exam.syllabus_id = syl.id
+                db.commit()
+
+        default_ids = [e.id for e in db.query(TargetExam).filter(TargetExam.slug.in_(DEFAULT_TARGET_SLUGS), TargetExam.is_active == True).all()]
+        for u in db.query(User).all():
+            setting = db.query(UserSetting).filter(UserSetting.user_id == u.id).first()
+            if not setting:
+                setting = UserSetting(user_id=u.id, daily_schedule=default_schedule())
+                db.add(setting)
+                db.commit()
+            if not setting.target_exam_ids:
+                setting.target_exam_ids = default_ids
+                db.commit()
+            if not db.query(UserTargetExam).filter(UserTargetExam.user_id == u.id).count() and default_ids:
+                for eid in default_ids:
+                    db.add(UserTargetExam(user_id=u.id, target_exam_id=eid))
                 db.commit()
 
         # seed question bank

@@ -7,7 +7,8 @@ from app.db.session import get_db
 from app.models.models import User, StudyPlanDay, StudySession, UserSetting
 from app.schemas.schemas import PlanDayOut, PlanGenerateRequest, SessionUpdate
 from app.core.security import get_current_user
-from app.services.planner_service import generate_plan, rebalance_missed, compute_day_completion
+from app.services.planner_service import rebalance_missed, compute_day_completion
+from app.services.roadmap_service import generate_smart_plan
 
 router = APIRouter()
 
@@ -15,7 +16,12 @@ router = APIRouter()
 @router.post("/generate", response_model=list[PlanDayOut])
 def generate(payload: PlanGenerateRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     start = payload.start_date or date.today()
-    days = generate_plan(db, user.id, start, payload.days, payload.target_exam)
+    try:
+        days = generate_smart_plan(
+            db, user.id, start, payload.days, payload.target_exam, payload.target_exam_ids,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     return [_day_out(d) for d in days]
 
 
@@ -61,9 +67,12 @@ def _day_topics(d: StudyPlanDay) -> tuple[list[dict], str]:
     raw = d.notes or ""
     try:
         parsed = json.loads(raw)
-        if isinstance(parsed, list):
-            return [{"id": t.get("id"), "name": t.get("name", ""), "subject": t.get("subject", ""), "syllabus": t.get("syllabus", "")}
-                    for t in parsed if isinstance(t, dict) and t.get("name")], ""
+        items = parsed if isinstance(parsed, list) else (parsed.get("topics", []) if isinstance(parsed, dict) else [])
+        if isinstance(items, list):
+            return [{"id": t.get("id"), "name": t.get("name", ""), "subject": t.get("subject", ""),
+                     "syllabus": t.get("syllabus", ""), "exam_count": t.get("exam_count", 1),
+                     "priority": t.get("priority", 2), "estimated_minutes": t.get("estimated_minutes", 45)}
+                    for t in items if isinstance(t, dict) and t.get("name")], ""
     except (ValueError, TypeError):
         pass
 
@@ -82,9 +91,17 @@ def _day_topics(d: StudyPlanDay) -> tuple[list[dict], str]:
 
 def _day_out(d: StudyPlanDay) -> dict:
     topics, notes = _day_topics(d)
+    meta = {}
+    try:
+        parsed = json.loads(d.notes or "")
+        if isinstance(parsed, dict):
+            meta = {"phase": parsed.get("phase", ""), "week": parsed.get("week"),
+                    "shared": parsed.get("shared", False), "target_exam_ids": parsed.get("target_exam_ids", [])}
+    except (ValueError, TypeError):
+        pass
     return {
         "id": d.id, "day_number": d.day_number, "plan_date": d.plan_date, "title": d.title,
-        "focus": d.focus, "status": d.status, "notes": notes, "topics": topics,
+        "focus": d.focus, "status": d.status, "notes": notes, "topics": topics, **meta,
         "sessions": [{
             "id": s.id, "plan_day_id": s.plan_day_id, "topic_id": s.topic_id, "title": s.title,
             "session_type": s.session_type, "start_time": s.start_time, "end_time": s.end_time,

@@ -8,10 +8,17 @@ export default function SettingsPage() {
   const { refreshUser } = useAuth();
   const { t } = useI18n();
   const [s, setS] = useState<any>(null);
+  const [exams, setExams] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
-  useEffect(() => { get('/settings').then(setS); }, []);
+  useEffect(() => { Promise.all([get('/settings'), get('/target-exams')]).then(([st, ex]) => { setS(st); setExams(ex); }); }, []);
+
+  const toggleTarget = (id: number) => {
+    const current: number[] = s.target_exam_ids || [];
+    const next = current.includes(id) ? current.filter(x => x !== id) : [...current, id];
+    setS({ ...s, target_exam_ids: next });
+  };
 
   const save = async () => {
     setSaving(true); setMsg('');
@@ -58,7 +65,6 @@ export default function SettingsPage() {
       <div className="card-pad space-y-5">
         <h2 className="font-semibold text-slate-900 dark:text-white">{t('settings.study_exam')}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div><label className="label">{t('settings.target_exam')}</label><select className="input" value={s.target_exam} onChange={e=>setS({...s,target_exam:e.target.value})}><option value="both">Both (BB + BCS)</option><option value="bangladesh_bank">Bangladesh Bank</option><option value="bcs">BCS</option></select></div>
           <div><label className="label">{t('settings.daily_hours')}</label><input type="number" step="0.5" className="input" value={s.study_hours_per_day} onChange={e=>setS({...s,study_hours_per_day:Number(e.target.value)})} /></div>
           <div><label className="label">{t('settings.exam_time')}</label><input className="input" value={s.exam_time} onChange={e=>setS({...s,exam_time:e.target.value})} /></div>
           <div><label className="label">{t('settings.exam_duration')}</label><input type="number" className="input" value={s.exam_duration_minutes} onChange={e=>setS({...s,exam_duration_minutes:Number(e.target.value)})} /></div>
@@ -69,6 +75,22 @@ export default function SettingsPage() {
           </div>
         </div>
         <p className="text-xs text-slate-500">Note: Bangladesh Bank preliminary negative marking should be set only after confirming the relevant recruitment notice. Default is 0.</p>
+      </div>
+
+      <div className="card-pad space-y-3">
+        <h2 className="font-semibold text-slate-900 dark:text-white">Target Examinations (select all you are preparing for)</h2>
+        <p className="text-xs text-slate-500">The smart roadmap finds common subjects, prioritizes high-weight topics, and shares revision across all selected exams.</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          {exams.map(e => (
+            <label key={e.id} className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 cursor-pointer hover:border-brand-300 border border-transparent">
+              <input type="checkbox" className="mt-1" checked={(s.target_exam_ids || []).includes(e.id)} onChange={() => toggleTarget(e.id)} />
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{e.name}{e.grade ? ` (${e.grade})` : ''}</div>
+                <div className="text-xs text-slate-500">{e.category} • {e.subject_count} subjects / {e.topic_count} topics{e.exam_date ? ` • Exam: ${e.exam_date}` : ''}</div>
+              </div>
+            </label>
+          ))}
+        </div>
       </div>
 
       <div className="card-pad space-y-4">

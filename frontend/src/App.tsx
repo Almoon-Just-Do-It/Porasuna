@@ -16,6 +16,7 @@ import CalendarPage from './pages/CalendarPage';
 import MaterialsPage from './pages/MaterialsPage';
 import SettingsPage from './pages/SettingsPage';
 import TimerPage from './pages/TimerPage';
+import AdminExamsPage from './pages/AdminExamsPage';
 
 function Protected({ children }: { children: React.ReactElement }) {
   const { user, loading } = useAuth();
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="materials" element={<MaterialsPage />} />
         <Route path="timer" element={<TimerPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="admin/exams" element={<AdminExamsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

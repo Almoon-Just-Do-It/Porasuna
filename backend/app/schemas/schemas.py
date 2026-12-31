@@ -19,6 +19,7 @@ class UserOut(BaseModel):
     id: int
     email: EmailStr
     name: str
+    role: str = "student"
     language: str
     theme: str
     timezone: str
@@ -46,6 +47,7 @@ class SettingsUpdate(BaseModel):
     exam_duration_minutes: Optional[int] = None
     notifications_enabled: Optional[bool] = None
     negative_marking_default: Optional[float] = None
+    target_exam_ids: Optional[List[int]] = None
 
 
 class SettingsOut(BaseModel):
@@ -53,8 +55,9 @@ class SettingsOut(BaseModel):
     language: str
     theme: str
     timezone: str
-    daily_schedule: dict
+    daily_schedule: Any
     target_exam: str
+    target_exam_ids: List[int] = []
     study_hours_per_day: float
     exam_time: str
     exam_duration_minutes: int
@@ -131,6 +134,80 @@ class TopicProgressUpdate(BaseModel):
     notes: Optional[str] = None
 
 
+# Target examinations (admin-managed)
+class SubjectIn(BaseModel):
+    name: str
+    marks: float = 0
+    category: str = ""
+    order: int = 0
+    topics: List[dict] = []
+
+
+class TargetExamCreate(BaseModel):
+    name: str
+    category: str = "government"
+    grade: str = ""
+    organization: str = ""
+    description: str = ""
+    exam_date: Optional[date] = None
+    source: str = ""
+    slug: Optional[str] = None
+    syllabus_name: Optional[str] = None
+    subjects: List[SubjectIn] = []
+
+
+class TargetExamUpdate(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    grade: Optional[str] = None
+    organization: Optional[str] = None
+    description: Optional[str] = None
+    exam_date: Optional[date] = None
+    source: Optional[str] = None
+    is_active: Optional[bool] = None
+    order: Optional[int] = None
+
+
+class TargetExamOut(BaseModel):
+    id: int
+    name: str
+    slug: str
+    category: str
+    grade: str
+    organization: str
+    description: str
+    exam_date: Optional[date]
+    source: str
+    is_active: bool
+    syllabus_id: Optional[int]
+    syllabus_name: Optional[str] = None
+    subject_count: int = 0
+    topic_count: int = 0
+    completion_percent: float = 0
+    selected: bool = False
+
+    class Config:
+        from_attributes = True
+
+
+class TargetExamSelection(BaseModel):
+    target_exam_ids: List[int] = []
+
+
+class RoadmapOut(BaseModel):
+    selected_exams: List[dict]
+    common_subjects: List[dict]
+    common_topics: List[dict]
+    priority_topics: List[dict]
+    syllabus_progress: List[dict]
+    weak_areas: List[dict]
+    weekly_plan: List[dict]
+    monthly_phases: List[dict]
+    next_up: List[dict]
+    daily_hours: float
+    summary: str
+
+
 # Study plan
 class SessionOut(BaseModel):
     id: int
@@ -155,6 +232,9 @@ class DayTopicOut(BaseModel):
     name: str
     subject: str = ""
     syllabus: str = ""
+    exam_count: int = 1
+    priority: int = 2
+    estimated_minutes: int = 45
 
 
 class PlanDayOut(BaseModel):
@@ -165,6 +245,10 @@ class PlanDayOut(BaseModel):
     focus: str
     status: str
     notes: str
+    phase: str = ""
+    week: Optional[int] = None
+    shared: bool = False
+    target_exam_ids: List[int] = []
     topics: List[DayTopicOut] = []
     sessions: List[SessionOut] = []
     completion_percent: float = 0
@@ -182,7 +266,8 @@ class SessionUpdate(BaseModel):
 class PlanGenerateRequest(BaseModel):
     start_date: Optional[date] = None
     days: int = 30
-    target_exam: str = "both"  # bangladesh_bank|bcs|both
+    target_exam: str = "both"
+    target_exam_ids: Optional[List[int]] = None
 
 
 # Exams
@@ -374,6 +459,7 @@ class DashboardOut(BaseModel):
     recommendations: list
     upcoming_deadlines: list
     recent_results: list
+    roadmap: dict = {}
 
 
 # AI chat
