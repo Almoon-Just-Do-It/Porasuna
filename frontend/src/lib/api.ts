@@ -1,7 +1,21 @@
-const BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
+const configuredBase = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
+const BASE = window.location.hostname.endsWith('.vercel.app') ? '/api' : configuredBase;
 
 function getToken(): string | null {
   return localStorage.getItem('token');
+}
+
+async function requestOnce(url: string, options: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  try {
+    return await fetch(url, { ...options, signal: options.signal ?? controller.signal });
+  } catch (e: any) {
+    if (e?.name === 'AbortError') throw new Error('Server is taking too long to respond. It may be waking up - please try again in a moment.');
+    throw new Error('Cannot reach server. Please check your connection and try again (the server may be waking up).');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
@@ -14,18 +28,18 @@ export async function api<T = any>(path: string, options: RequestInit = {}): Pro
   }
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const controller = new AbortController();
-  const timeoutMs = 90000;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const fetchOptions: RequestInit = { ...options, headers };
+  const url = `${BASE}${path}`;
   let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, { ...options, headers, signal: options.signal ?? controller.signal });
+    res = await requestOnce(url, fetchOptions);
   } catch (e: any) {
-    clearTimeout(timer);
-    if (e?.name === 'AbortError') throw new Error('Server is taking too long to respond. It may be waking up - please try again in a moment.');
-    throw new Error('Cannot reach server. Please check your connection and try again (the server may be waking up).');
-  } finally {
-    clearTimeout(timer);
+    if (e?.message?.startsWith('Cannot reach server')) {
+      await new Promise(r => setTimeout(r, 1500));
+      res = await requestOnce(url, fetchOptions);
+    } else {
+      throw e;
+    }
   }
   if (res.status === 401) {
     localStorage.removeItem('token');
