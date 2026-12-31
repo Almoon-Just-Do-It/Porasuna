@@ -134,6 +134,7 @@ class StudySession(Base):
     order = Column(Integer, default=0)
 
     plan_day = relationship("StudyPlanDay", back_populates="sessions")
+    topic = relationship("Topic")
 
 
 class Exam(Base):
